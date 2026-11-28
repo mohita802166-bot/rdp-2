@@ -1,0 +1,29 @@
+name: Windows CI Debug Session
+
+on:
+  workflow_dispatch: # Allows manual trigger from the Actions tab
+
+jobs:
+  build-and-debug:
+    runs-on: windows-latest
+    timeout-minutes: 60 # Max session duration
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v2
+        with:
+          authkey: ${{ secrets.TS_AUTHKEY }}
+
+      - name: Enable RDP & Set Admin Password
+        run: |
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          net user runneradmin "P@ssw0rd123!"
+
+      - name: Keep runner alive for debugging
+        run: |
+          Write-Host "Connect via RDP using the Tailscale IP for this runner."
+          Start-Sleep -Seconds 3600
