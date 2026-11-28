@@ -1,29 +1,34 @@
 name: Windows CI Debug Session
 
 on:
-  workflow_dispatch: # Allows manual trigger from the Actions tab
+  workflow_dispatch:
 
 jobs:
   build-and-debug:
     runs-on: windows-latest
-    timeout-minutes: 60 # Max session duration
+    timeout-minutes: 60
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Connect to Tailscale
-        uses: tailscale/github-action@v2
-        with:
-          authkey: ${{ secrets.TS_AUTHKEY }}
+      - name: Install and Connect Tailscale
+        run: |
+          winget install --id Tailscale.Tailscale -e --source winget --accept-package-agreements --accept-source-agreements
+          Start-Sleep -Seconds 5
+          & "C:\Program Files\Tailscale\tailscale.exe" up --authkey="${{ secrets.TS_AUTHKEY }}" --unattended --hostname="gh-win-runner"
+          $tsIP = & "C:\Program Files\Tailscale\tailscale.exe" ip -4
+          Write-Host "=========================================="
+          Write-Host "Tailscale IPv4 Address: $tsIP"
+          Write-Host "=========================================="
 
-      - name: Enable RDP & Set Admin Password
+      - name: Enable RDP & Set Credentials
         run: |
           Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -value 0
           Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
           net user runneradmin "P@ssw0rd123!"
 
-      - name: Keep runner alive for debugging
+      - name: Keep session alive for debugging
         run: |
-          Write-Host "Connect via RDP using the Tailscale IP for this runner."
-          Start-Sleep -Seconds 3600
+          Write-Host "Ready for RDP connection. Session will stay open for up to 55 minutes."
+          Start-Sleep -Seconds 3300
